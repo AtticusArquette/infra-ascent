@@ -35,8 +35,12 @@ def main() -> int:
     print(f"Region            : {session.region_name or '(not set - add one with aws configure set region eu-west-2)'}")
 
     # 2. Ask STS who we are. get_caller_identity needs no IAM permissions at all.
+    sts = session.client("sts")
+    endpoint = sts.meta.endpoint_url
+    is_local = "amazonaws.com" not in endpoint
+    print(f"Endpoint          : {endpoint}{'  (local emulator, not real AWS)' if is_local else ''}")
     try:
-        identity = session.client("sts").get_caller_identity()
+        identity = sts.get_caller_identity()
     except NoCredentialsError:
         print("No credentials found. Run `aws login` first.", file=sys.stderr)
         return 1
@@ -64,7 +68,10 @@ def main() -> int:
             print(f"WARNING: {w}")
         return 2
 
-    print("\nOK: short-lived credentials, non-root identity.")
+    if is_local:
+        print("\nOK: talking to the local emulator. Nothing here can cost money.")
+    else:
+        print("\nOK: short-lived credentials, non-root identity.")
     return 0
 
 

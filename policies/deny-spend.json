@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyNewSpendWhenBudgetHit",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:RunInstances",
+        "ec2:StartInstances",
+        "ec2:CreateNatGateway",
+        "ec2:AllocateAddress",
+        "eks:CreateCluster",
+        "eks:CreateNodegroup",
+        "rds:CreateDBInstance",
+        "rds:CreateDBCluster",
+        "elasticloadbalancing:CreateLoadBalancer",
+        "sagemaker:CreateNotebookInstance",
+        "sagemaker:CreateEndpoint",
+        "sagemaker:CreateTrainingJob"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Local AWS emulator (moto server). See ADR 0004.
+# Start: docker compose up -d    Stop: docker compose down
+# State lives in memory: `down` wipes everything, which is the point.
+services:
+  moto:
+    image: motoserver/moto:latest
+    container_name: infra-ascent-moto
+    ports:
+      - "127.0.0.1:5000:5000"   # localhost only; never exposed to the LAN
+    restart: unless-stopped

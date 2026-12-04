@@ -1,6 +1,6 @@
 # 0002: Single AWS account, "advanced" sign-up, Free plan, no access keys
 
-- **Status:** Accepted
+- **Status:** Superseded by 0004 (kept as the plan for the phase 7 AWS account)
 - **Date:** 2026-12-04
 
 ## Context

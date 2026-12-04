@@ -1,22 +1,25 @@
 # infra-ascent
 
 A hands-on DevOps learning path, from foundations to GPU workloads on Kubernetes.
+Built locally for free; real AWS is the final transition (ADR 0004).
 
 | Phase | Focus | Where it runs |
 |---|---|---|
-| 1. Foundations | AWS account baseline, Docker refresher, GitHub Actions, Python scripting | Laptop (WSL) + AWS |
-| 2. Infrastructure as Code | Terraform: remote state, VPC, EC2 | AWS (eu-west-2) |
-| 3. Kubernetes | k3s/kind locally, then EKS for focused sessions | ThinkCentre, then AWS |
-| 4. CI/CD and GitOps | Build, push to ECR, Argo CD deploys | GitHub Actions + cluster |
-| 5. Observability | Prometheus, Grafana, alerting | Cluster |
+| 1. Foundations | Local AWS emulator, Docker refresher, GitHub Actions, Python scripting | WSL + moto |
+| 2. Infrastructure as Code | Terraform: state, modules, VPC/S3/IAM against moto | WSL + moto |
+| 3. Kubernetes | k3s (or kind) | ThinkCentre |
+| 4. CI/CD and GitOps | Build, push to a registry, Argo CD deploys | GitHub Actions + k3s |
+| 5. Observability | Prometheus, Grafana, alerting | k3s |
 | 6. GPU | Hourly neocloud GPUs, Nvidia GPU Operator, inference, cost guardrails | Neocloud |
-| 7. Capstone | AI agent / inference service, deployed end-to-end | Everything above |
+| 7. Transition to AWS | Same Terraform and pipelines on a real account: EKS, ECR, IAM, budgets | AWS (eu-west-2) |
 
 ## Layout
 
 ```
+compose.yaml      Local AWS emulator (moto server on localhost:5000)
 docs/decisions/   Architecture Decision Records (ADRs), numbered, never edited after "Accepted"
 scripts/          Python and shell helpers (boto3)
+policies/         IAM policy documents (JSON), incl. the deny-spend guardrail for phase 7
 terraform/        IaC, from phase 2
 k8s/              Manifests / Helm values, from phase 3
 diagrams/         Editable diagram sources (exported PDFs live outside the repo)
@@ -28,20 +31,27 @@ diagrams/         Editable diagram sources (exported PDFs live outside the repo)
 - **Learning modules:** Claude Docs, `infra-ascent Module 01 ...`
 - **Diagrams:** PDF snapshots, `infra-ascent-architecture-vX.Y.pdf`
 
-## Golden rules (cost)
+## Golden rules
 
-1. Every session that creates paid resources ends with `terraform destroy` (or a manual check in the console).
-2. Budget alerts stay on. Never ignore a budget email.
-3. No long-lived access keys on the laptop. Use `aws login`.
-4. Never enable AWS Organizations, Control Tower or IAM Identity Center while on the Free plan (see ADR 0002).
+1. Local first: nothing in phases 1-5 needs a cloud account or a card.
+2. No credentials in git. The `local` profile uses dummy keys; real AWS (phase 7) uses `aws login`, never access keys.
+3. Phase 7 starts only with the guardrails in place: budget alerts, budget action with `policies/deny-spend.json`, anomaly detection.
 
-## Quick start
-
-WSL (Ubuntu), repo at `~/projects/infra-ascent` (see ADR 0003):
+## Quick start (WSL)
 
 ```bash
-aws login                                  # no browser? aws login --remote
-aws sts get-caller-identity                # who am I?
+docker compose up -d                       # start the emulator
+
+# one-off: a 'local' AWS profile pointing at it
+aws configure set region eu-west-2 --profile local
+aws configure set endpoint_url http://localhost:5000 --profile local
+aws configure set aws_access_key_id test --profile local
+aws configure set aws_secret_access_key test --profile local
+
+export AWS_PROFILE=local
+aws sts get-caller-identity
+aws s3 mb s3://hello-infra-ascent && aws s3 ls
+
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/whoami.py; echo "exit=$?"
