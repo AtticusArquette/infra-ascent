@@ -1,0 +1,40 @@
+# Secrets and credentials - never commit
+.env
+*.env
+.aws/
+*.pem
+*.key
+credentials
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+.terraform.lock.hcl.bak
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Kubernetes
+kubeconfig*
+*.kubeconfig
+
+# Exports and downloads (PDFs live in Docs, zips are deliveries)
+*.pdf
+*.zip
+*.docx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
