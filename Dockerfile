@@ -17,7 +17,8 @@ ENV PATH="/opt/venv/bin:$PATH"
 # Copy ONLY the requirements first: this layer (and the slow pip install below) is reused
 # from cache until requirements.txt changes, however often the app code changes.
 COPY app/requirements.txt /tmp/requirements.txt
-RUN pip install -r /tmp/requirements.txt
+RUN pip install -r /tmp/requirements.txt \
+ && pip uninstall -y pip
 
 # ---------- Stage 2: runtime ----------
 # Starts clean. Only the finished virtualenv and the app code are copied in.
@@ -28,8 +29,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
 
 # A fixed, high UID: never 0 (root), and not clashing with users on the host.
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
+# Security patches released since the base image was built (Day 2 scan: OpenSSL, zstd).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 
+# The app never calls pip at run time; removing it also removes its bundled urllib3/msgpack/setuptools.
+RUN /usr/local/bin/python -m pip uninstall -y pip
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
 WORKDIR /srv
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
