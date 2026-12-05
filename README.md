@@ -16,7 +16,9 @@ Built locally for free; real AWS is the final transition (ADR 0004).
 ## Layout
 
 ```
-compose.yaml      Local AWS emulator (moto server on localhost:5000)
+compose.yaml      Local stack: moto (AWS emulator, :5000) + the app (:8000)
+app/              Demo FastAPI app every phase deploys (Dockerfile at repo root)
+tests/            pytest tests for app/
 docs/decisions/   Architecture Decision Records (ADRs), numbered, never edited after "Accepted"
 scripts/          Python and shell helpers (boto3)
 policies/         IAM policy documents (JSON), incl. the deny-spend guardrail for phase 7
@@ -55,4 +57,12 @@ aws s3 mb s3://hello-infra-ascent && aws s3 ls
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/whoami.py; echo "exit=$?"
+```
+
+## The app (Day 2)
+
+```bash
+pip install -r requirements-dev.txt && pytest -q     # tests
+docker compose up -d --build app                     # build + run the image
+curl -s localhost:8000/ && curl -s localhost:8000/info
 ```

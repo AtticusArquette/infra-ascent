@@ -1,0 +1,19 @@
+# Keep the build context small and secret-free: only app/ is needed.
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+*.env
+*.pem
+*.zip
+*.docx
+*.pdf
+docs/
+diagrams/
+terraform/
+k8s/
+policies/
+scripts/
+tests/

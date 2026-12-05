@@ -1,0 +1,12 @@
+# The "it works on my machine" Dockerfile. Day 2 builds it ONLY to compare against ./Dockerfile.
+# Problems, on purpose:
+#   - full python image (compilers, headers, docs) instead of -slim
+#   - COPY . . before pip install: any code change re-runs the whole install
+#   - runs as root
+#   - shell-form CMD with a chained command: /bin/sh stays PID 1 and does not pass SIGTERM
+#     on to uvicorn, so `docker stop` waits 10 s and then kills it (slow, unclean stop)
+FROM python:3.14
+WORKDIR /srv
+COPY . .
+RUN pip install -r app/requirements.txt
+CMD echo "starting app" && uvicorn app.main:app --host 0.0.0.0 --port 8000

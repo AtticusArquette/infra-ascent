@@ -1,0 +1,5 @@
+# Local development and tests (never goes into the image)
+-r requirements.txt
+-r app/requirements.txt
+pytest==9.2.0
+httpx2==2.18.0    # TestClient backend (starlette now prefers httpx2 over httpx)
