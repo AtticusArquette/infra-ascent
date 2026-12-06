@@ -1,5 +1,7 @@
 # infra-ascent
 
+![ci](https://github.com/AtticusArquette/infra-ascent/actions/workflows/ci.yml/badge.svg)
+
 A hands-on DevOps learning path, from foundations to GPU workloads on Kubernetes.
 Built locally for free; real AWS is the final transition (ADR 0004).
 
@@ -18,6 +20,7 @@ Built locally for free; real AWS is the final transition (ADR 0004).
 ```
 compose.yaml      Local stack: moto (AWS emulator, :5000) + the app (:8000)
 app/              Demo FastAPI app every phase deploys (Dockerfile at repo root)
+.github/          CI workflow (test, build, smoke test, scan, push to GHCR) and Dependabot
 tests/            pytest tests for app/
 docs/decisions/   Architecture Decision Records (ADRs), numbered, never edited after "Accepted"
 scripts/          Python and shell helpers (boto3)
@@ -62,7 +65,9 @@ python scripts/whoami.py; echo "exit=$?"
 ## The app (Day 2)
 
 ```bash
-pip install -r requirements-dev.txt && pytest -q     # tests
+pip install -r requirements-dev.txt
+ruff check . && ruff format --check .               # lint (same as CI)
+python -m pytest -q                                  # tests (same as CI)
 docker compose up -d --build app                     # build + run the image
 curl -s localhost:8000/ && curl -s localhost:8000/info
 ```

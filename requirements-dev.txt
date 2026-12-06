@@ -3,3 +3,4 @@
 -r app/requirements.txt
 pytest==9.2.0
 httpx2==2.18.0    # TestClient backend (starlette now prefers httpx2 over httpx)
+ruff==0.17.6     # linter + formatter (config in ruff.toml)

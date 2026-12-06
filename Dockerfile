@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # infra-ascent app image: multi-stage, slim, non-root.
-# Build:  docker build -t infra-ascent-app:0.1.0 --build-arg APP_VERSION=0.1.0 .
+# Build:  docker build --pull -t infra-ascent-app:0.1.0 --build-arg APP_VERSION=0.1.0 .
 
 ARG PYTHON_VERSION=3.14
 
@@ -28,7 +28,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# A fixed, high UID: never 0 (root), and not clashing with users on the host.
 # Security patches released since the base image was built (Day 2 scan: OpenSSL, zstd).
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
@@ -36,7 +35,10 @@ RUN apt-get update \
 
 # The app never calls pip at run time; removing it also removes its bundled urllib3/msgpack/setuptools.
 RUN /usr/local/bin/python -m pip uninstall -y pip
+
+# A fixed, high UID: never 0 (root), and not clashing with users on the host.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin appuser
+
 WORKDIR /srv
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/

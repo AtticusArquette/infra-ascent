@@ -9,6 +9,7 @@ Endpoints:
   GET /readyz   readiness: "I can take traffic now"  -> 503 until warm-up is over, then 200
   GET /info     what the container looks like from inside (hostname, user id, Python version)
 """
+
 import os
 import platform
 import socket
@@ -60,7 +61,7 @@ def readyz(response: Response) -> dict:
 def info() -> dict:
     return {
         "hostname": socket.gethostname(),  # inside Docker: the container ID
-        "uid": os.getuid(),                # 0 = root; our image should NOT say 0
+        "uid": os.getuid(),  # 0 = root; our image should NOT say 0
         "python": platform.python_version(),
         "version": APP_VERSION,
     }

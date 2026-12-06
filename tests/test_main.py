@@ -1,7 +1,8 @@
 """Tests for app/main.py. Run with: pytest -q"""
+
 from fastapi.testclient import TestClient
 
-import app.main as main
+from app import main
 
 
 def test_root_reports_version(monkeypatch):

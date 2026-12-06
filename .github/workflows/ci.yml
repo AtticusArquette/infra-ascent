@@ -1,0 +1,134 @@
+# infra-ascent CI: lint + test, then build, smoke-test, scan and (on main/tags) push the image to GHCR.
+# Every third-party action is pinned to a full commit SHA (see ADR 0005); Dependabot keeps them current.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC: rebuild to pick up base-image security patches
+  workflow_dispatch:
+
+# Least privilege by default; the image job asks for packages:write itself.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/atticusarquette/infra-ascent-app # registry paths must be lowercase
+
+jobs:
+  test:
+    name: lint + test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14" # same as the Dockerfile's PYTHON_VERSION
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            app/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Test
+        run: python -m pytest -q
+
+  image:
+    name: build, smoke-test, scan, push
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR with the short-lived GITHUB_TOKEN
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Work out image tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+
+      - name: Build (load into the runner's Docker, don't push yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          pull: true
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (started != ready)
+        env:
+          REF: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker run -d --name smoke -p 8000:8000 "$REF"
+          for i in $(seq 1 30); do
+            if curl -fs localhost:8000/readyz; then echo; echo "ready after ${i}s"; break; fi
+            sleep 1
+          done
+          curl -fs localhost:8000/readyz > /dev/null || { docker logs smoke; exit 1; }
+          uid=$(curl -fs localhost:8000/info | python3 -c 'import json,sys; print(json.load(sys.stdin)["uid"])')
+          echo "container uid: $uid"
+          [ "$uid" != "0" ] || { echo "image runs as root"; exit 1; }
+          docker rm -f smoke
+
+      - name: Scan (fail on HIGH/CRITICAL that have a fix)
+        env:
+          REF: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker save "$REF" -o "$RUNNER_TEMP/app.tar"
+          docker run --rm -v "$RUNNER_TEMP/app.tar:/app.tar:ro" aquasec/trivy:0.69.3 \
+            image --input /app.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }} # via env, never ${{ }} inside the script (injection-safe)
+        run: |
+          docker push --all-tags "$IMAGE"
+          echo "### Pushed" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$TAGS" | sed 's/^/- `/; s/$/`/' >> "$GITHUB_STEP_SUMMARY"
+          docker inspect --format '{{index .RepoDigests 0}}' "$(printf '%s\n' "$TAGS" | head -1)" >> "$GITHUB_STEP_SUMMARY"

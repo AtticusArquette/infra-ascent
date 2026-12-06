@@ -5,6 +5,7 @@ Day 1 of infra-ascent. Run after `aws login`:
     python scripts/whoami.py
     python scripts/whoami.py --profile default
 """
+
 import argparse
 import sys
 
@@ -32,7 +33,9 @@ def main() -> int:
         print("No credentials found. Run `aws login` first.", file=sys.stderr)
         return 1
     print(f"Credential source : {creds.method}")
-    print(f"Region            : {session.region_name or '(not set - add one with aws configure set region eu-west-2)'}")
+    print(
+        f"Region            : {session.region_name or '(not set - add one with aws configure set region eu-west-2)'}"
+    )
 
     # 2. Ask STS who we are. get_caller_identity needs no IAM permissions at all.
     sts = session.client("sts")
@@ -47,7 +50,7 @@ def main() -> int:
     except (ClientError, BotoCoreError) as err:
         print(f"STS call failed: {err}", file=sys.stderr)
         return 1
-    except Exception as err:  # e.g. a proxy returning HTML instead of AWS XML
+    except Exception as err:  # noqa: BLE001 - deliberate safety net, e.g. a proxy answering with HTML
         print(f"Unexpected error talking to STS ({type(err).__name__}): {err}", file=sys.stderr)
         return 1
 
@@ -59,7 +62,11 @@ def main() -> int:
     warnings = []
     if arn.endswith(":root"):
         warnings.append("You are using the ROOT user. Sign in as ascent-admin instead.")
-    if creds.method in ("shared-credentials-file", "env", "config-file") and creds.access_key.startswith("AKIA"):
+    if creds.method in (
+        "shared-credentials-file",
+        "env",
+        "config-file",
+    ) and creds.access_key.startswith("AKIA"):
         warnings.append("Long-lived access key (AKIA...) in use. ADR 0002 says: use `aws login`.")
 
     if warnings:

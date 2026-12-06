@@ -1,0 +1,19 @@
+# Dependabot opens PRs when something we pin has a newer release.
+# CI runs on each PR, so an update only merges if tests, smoke test and scan still pass.
+version: 2
+updates:
+  - package-ecosystem: github-actions # bumps the SHA pins in .github/workflows/
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip # requirements.txt, requirements-dev.txt, app/requirements.txt
+    directories: ["/", "/app"]
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
