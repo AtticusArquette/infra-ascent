@@ -1,2 +1,2 @@
-boto3>=1.42
-botocore[crt]>=1.42
+boto3>=1.44.18
+botocore[crt]>=1.44.18
