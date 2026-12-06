@@ -71,3 +71,11 @@ python -m pytest -q                                  # tests (same as CI)
 docker compose up -d --build app                     # build + run the image
 curl -s localhost:8000/ && curl -s localhost:8000/info
 ```
+
+## Ops scripts (Day 4)
+
+```bash
+python scripts/still_running.py --profile local                    # anything left running, every Region
+python scripts/still_running.py --profile local --fail-on-findings # exit 2 if so (cron / CI)
+python scripts/cost_check.py --profile local --budget 25           # month-to-date spend; exit 2 if over
+```

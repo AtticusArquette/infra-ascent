@@ -27,5 +27,6 @@ Option 3.
 - Image tags: `sha-<7 chars>` (every build), `main`, `pr-<n>` (not pushed), and `X.Y.Z` from git tags `vX.Y.Z`.
 - A new fixable HIGH/CRITICAL CVE fails the pipeline until the image is rebuilt or the dependency bumped.
 - Dependabot PRs for actions and pip arrive weekly and must pass CI before merging.
-- The GHCR package was first pushed by hand, so it needs this repo given Write access under
-  Package settings → Manage Actions access.
+- CI is the only publisher of images. The package pushed by hand on Day 2 refused the workflow
+  (`permission_denied: write_package`) even after granting Actions access, so it was deleted and
+  recreated by CI, which links it to this repo with write access.
