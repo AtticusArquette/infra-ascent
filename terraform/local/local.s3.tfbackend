@@ -1,0 +1,24 @@
+# Backend settings for the moto stack. Used by: terraform init -backend-config=local.s3.tfbackend
+
+bucket  = "ascent-tfstate-123456789012" # from: cd ../bootstrap && terraform output state_bucket
+key     = "local/network.tfstate"       # path of the state object inside the bucket
+region  = "eu-west-2"
+encrypt = true # ask S3 to encrypt the state object
+
+# Native S3 locking (Terraform 1.10+): a <key>.tflock object, written with a conditional
+# PUT (If-None-Match: *). If it already exists, someone else holds the lock.
+# Replaces the old DynamoDB lock table, which is now deprecated.
+use_lockfile = true
+
+# LOCAL ONLY: moto, not real AWS.
+access_key                  = "test"
+secret_key                  = "test"
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+use_path_style              = true
+endpoints = {
+  s3  = "http://localhost:5000"
+  sts = "http://localhost:5000"
+  iam = "http://localhost:5000"
+}

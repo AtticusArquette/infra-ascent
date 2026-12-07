@@ -25,7 +25,8 @@ tests/            pytest tests for app/
 docs/decisions/   Architecture Decision Records (ADRs), numbered, never edited after "Accepted"
 scripts/          Python and shell helpers (boto3)
 policies/         IAM policy documents (JSON), incl. the deny-spend guardrail for phase 7
-terraform/        IaC, from phase 2
+terraform/bootstrap/  the S3 bucket that holds Terraform state (local state, run once)
+terraform/local/      Terraform against moto (network.tf, storage.tf, iam.tf, ...)
 k8s/              Manifests / Helm values, from phase 3
 diagrams/         Editable diagram sources (exported PDFs live outside the repo)
 ```
@@ -79,3 +80,29 @@ python scripts/still_running.py --profile local                    # anything le
 python scripts/still_running.py --profile local --fail-on-findings # exit 2 if so (cron / CI)
 python scripts/cost_check.py --profile local --budget 25           # month-to-date spend; exit 2 if over
 ```
+
+## Terraform (Day 5, against moto)
+
+```bash
+docker compose up -d moto
+cd terraform/local
+terraform init        # downloads the AWS provider, writes .terraform.lock.hcl (commit it)
+terraform fmt -check && terraform validate
+terraform plan        # what would change
+terraform apply       # make it so (type yes)
+terraform output
+terraform destroy     # remove it all; then: python ../../scripts/still_running.py --profile local
+```
+
+## Remote state (Day 6)
+
+State lives in S3 (on moto) with native locking, not in a local file (ADR 0007).
+
+```bash
+docker compose up -d moto
+cd terraform/bootstrap && terraform init && terraform apply    # once per fresh moto: the state bucket
+cd ../local && terraform init -backend-config=local.s3.tfbackend
+terraform plan
+```
+
+moto is in-memory: after `docker compose down`, run the bootstrap apply again before using `terraform/local`.
