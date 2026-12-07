@@ -37,3 +37,9 @@ variable "az_count" {
     error_message = "az_count must be between 1 and 3."
   }
 }
+
+variable "azs" {
+  description = "Exact AZs to use, such as [\"eu-west-2a\", \"eu-west-2c\"]. Empty = the first az_count AZs."
+  type        = list(string)
+  default     = []
+}

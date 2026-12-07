@@ -27,6 +27,7 @@ scripts/          Python and shell helpers (boto3)
 policies/         IAM policy documents (JSON), incl. the deny-spend guardrail for phase 7
 terraform/bootstrap/  the S3 bucket that holds Terraform state (local state, run once)
 terraform/local/      Terraform against moto (network.tf, storage.tf, iam.tf, ...)
+terraform/modules/    reusable modules (network: VPC, subnets per AZ, routing, app security group)
 k8s/              Manifests / Helm values, from phase 3
 diagrams/         Editable diagram sources (exported PDFs live outside the repo)
 ```
@@ -106,3 +107,9 @@ terraform plan
 ```
 
 moto is in-memory: after `docker compose down`, run the bootstrap apply again before using `terraform/local`.
+
+## Modules (Day 7)
+
+`terraform/modules/network` builds the VPC; `terraform/local/network.tf` calls it (ADR 0008).
+After adding or changing a module's `source`, run `terraform init` again.
+`moves.tf` maps the old resource addresses to the module's, so the refactor replaced nothing.

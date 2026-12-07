@@ -5,15 +5,16 @@ data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "artifacts" {
   # Bucket names are global across ALL of AWS, so the account ID keeps ours unique.
+  bucket        = "${var.name}-artifacts-${data.aws_caller_identity.current.account_id}"
+  force_destroy = true # LOCAL ONLY: lets destroy delete a bucket that still has objects in it
+
+  tags = { Name = "${var.name}-artifacts" }
+
   # LOCAL ONLY: moto doesn't report bucket tags back, so every plan
   # wanted to re-add them (perpetual diff). Remove this for real AWS.
   lifecycle {
     ignore_changes = [tags, tags_all]
   }
-  bucket        = "${var.name}-artifacts-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true # LOCAL ONLY: lets destroy delete a bucket that still has objects in it
-
-  tags = { Name = "${var.name}-artifacts" }
 }
 
 resource "aws_s3_bucket_versioning" "artifacts" {
