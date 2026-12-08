@@ -7,3 +7,13 @@ resources:
   - namespace.yaml
   - deployment.yaml
   - service.yaml
+  - ingress.yaml
+
+# Builds a ConfigMap named app-config-<hash of its contents>. Change a value and the name
+# changes, so the Deployment's pod template changes, so the pods roll. With a plain ConfigMap
+# the running pods would keep the old environment variables until something restarted them.
+configMapGenerator:
+  - name: app-config
+    namespace: infra-ascent
+    literals:
+      - WARMUP_SECONDS=10

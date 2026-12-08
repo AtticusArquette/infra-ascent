@@ -126,7 +126,8 @@ every resource as new; real diffs come with real AWS state in Phase 7.
 ```bash
 kind create cluster --config k8s/kind-config.yaml       # 3 nodes in Docker, about a minute
 docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
-kubectl apply -k k8s/app && kubectl -n infra-ascent rollout status deploy/app
-kubectl -n infra-ascent port-forward svc/app 8080:80    # then: curl localhost:8080/info
+kubectl apply -k k8s/app
+kubectl -n infra-ascent create secret generic app-secrets --from-literal=api-token=test   # first time only
+kubectl apply -f k8s/traefik/traefik.yaml               # then: curl http://app.localhost:8088/info
 kind delete cluster --name ascent                       # remove it all
 ```

@@ -8,6 +8,12 @@ nodes:
   # Node image pinned by digest: kind v0.33.0's default, Kubernetes v1.37.0.
   - role: control-plane
     image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    # Day 10: localhost:8088 -> this node's port 30080 -> Traefik (a NodePort Service).
+    # Port mappings are fixed when the node container is created: changing them = a new cluster.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8088
+        listenAddress: 127.0.0.1 # this machine only, never the LAN
   - role: worker
     image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
   - role: worker

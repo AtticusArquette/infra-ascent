@@ -6,7 +6,7 @@ metadata:
   name: app
   namespace: infra-ascent
 spec:
-  type: ClusterIP # reachable inside the cluster only; kubectl port-forward to reach it from WSL
+  type: ClusterIP # inside the cluster only; Traefik is the way in from outside (ingress.yaml)
   selector:
     app.kubernetes.io/name: infra-ascent-app
   ports:

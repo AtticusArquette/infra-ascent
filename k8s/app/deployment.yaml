@@ -25,19 +25,28 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001 # matches USER 10001 in the Dockerfile
+        fsGroup: 10001   # the mounted Secret's files belong to this group, so the app can read them
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: app
           # Built locally and loaded with "kind load docker-image": no registry, no pull secret.
           image: infra-ascent-app:0.1.0
-          imagePullPolicy: IfNotPresent # never try to pull: the image is already on the nodes
+          imagePullPolicy: IfNotPresent # use the node's copy; only pull if it is missing
           ports:
             - name: http
               containerPort: 8000
-          env:
-            - name: WARMUP_SECONDS
-              value: "10"
+          # Every key in the ConfigMap becomes an environment variable (WARMUP_SECONDS).
+          # Kustomize rewrites this name to the generated one, e.g. app-config-7f2k9...
+          envFrom:
+            - configMapRef:
+                name: app-config
+          # The Secret arrives as a file, /etc/app-secrets/api-token, not an env var: env vars
+          # leak into crash dumps and child processes. The app doesn't use it yet.
+          volumeMounts:
+            - name: app-secrets
+              mountPath: /etc/app-secrets
+              readOnly: true
           # Readiness: "send me traffic?" Not ready = removed from the Service, NOT restarted.
           readinessProbe:
             httpGet:
@@ -52,6 +61,12 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 3
+          # Keep serving for 5 s after deletion starts, while Traefik and kube-proxy stop
+          # sending new requests here. Only then does the app get SIGTERM.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           # Requests: what the scheduler reserves on a node. Limits: the most it may use.
           resources:
             requests:
@@ -61,6 +76,11 @@ spec:
               memory: 256Mi  # over this, the container is killed (OOMKilled)
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            readOnlyRootFilesystem: false
             capabilities:
               drop: ["ALL"]
+      volumes:
+        - name: app-secrets
+          secret:
+            secretName: app-secrets # created by hand, never committed (ADR 0011)
+            defaultMode: 0440       # owner and group may read, nobody else
