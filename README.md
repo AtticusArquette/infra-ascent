@@ -113,3 +113,10 @@ moto is in-memory: after `docker compose down`, run the bootstrap apply again be
 `terraform/modules/network` builds the VPC; `terraform/local/network.tf` calls it (ADR 0008).
 After adding or changing a module's `source`, run `terraform init` again.
 `moves.tf` maps the old resource addresses to the module's, so the refactor replaced nothing.
+
+## Terraform in CI (Day 8)
+
+`.github/workflows/terraform.yml` runs on pull requests and pushes that touch `terraform/` (ADR 0009):
+`fmt -check` and `validate`, then a `plan` against a moto server started inside the job.
+On a pull request the plan is posted as a comment. moto starts empty, so the plan always shows
+every resource as new; real diffs come with real AWS state in Phase 7.

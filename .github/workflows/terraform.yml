@@ -1,0 +1,140 @@
+# infra-ascent Terraform CI: format, validate and plan on every change under terraform/.
+# On a pull request the plan is posted as a PR comment; on main it goes to the run summary.
+#
+# moto runs inside the job, so every run starts from EMPTY infrastructure: the plan always
+# shows everything as "to add". That still proves the code initialises, validates and plans
+# against an AWS API. In Phase 7 the same job plans against real AWS with the real remote
+# state, and the plan becomes a true diff (ADR 0009).
+# Every third-party action is pinned to a full commit SHA (ADR 0005).
+name: terraform
+
+on:
+  pull_request:
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One Terraform run per branch at a time. Unlike ci.yml, a newer push does NOT cancel the
+# running one: cancelling Terraform mid-apply can leave a stale lock (Day 6). Plans are safe
+# to cancel, but the habit matters for when this job applies.
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.17.3"   # same as the workstation (ADR 0006)
+  TF_IN_AUTOMATION: "1"  # Terraform drops the "now run terraform apply" hints meant for humans
+  TF_INPUT: "0"          # never wait for keyboard input: fail instead
+
+jobs:
+  check:
+    name: fmt + validate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false # the wrapper rewrites stdout and exit codes; plain is easier to reason about
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff terraform
+
+      # -backend=false: validate needs providers and modules, not state, so no AWS or moto here.
+      # -lockfile=readonly: fail if .terraform.lock.hcl is missing or doesn't match the code,
+      # instead of quietly picking a provider version nobody tested.
+      - name: terraform validate
+        run: |
+          for dir in terraform/bootstrap terraform/local; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -lockfile=readonly
+            terraform -chdir="$dir" validate
+            echo "::endgroup::"
+          done
+
+  plan:
+    name: plan (against moto)
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write # to post the plan as a PR comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      # moto from PyPI, the same pinned version the tests use (requirements-dev.txt).
+      - name: Start moto
+        run: |
+          pip install "moto[server]==5.2.6"
+          moto_server -H 127.0.0.1 -p 5000 > moto.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null http://localhost:5000/moto-api/ && exit 0
+            sleep 1
+          done
+          echo "moto did not become ready"; cat moto.log; exit 1
+
+      # The state bucket has to exist before terraform/local can init its S3 backend (Day 6).
+      - name: Bootstrap the state bucket
+        run: |
+          terraform -chdir=terraform/bootstrap init -lockfile=readonly
+          terraform -chdir=terraform/bootstrap apply -auto-approve
+
+      # -detailed-exitcode: 0 = no changes, 2 = changes, 1 = error. Without it, a plan with
+      # changes and a plan with none both exit 0, and scripts can't tell them apart.
+      - name: terraform plan
+        id: plan
+        run: |
+          terraform -chdir=terraform/local init -lockfile=readonly -backend-config=local.s3.tfbackend
+          set +e
+          terraform -chdir=terraform/local plan -no-color -out=tfplan -detailed-exitcode > plan.txt 2>&1
+          code=$?
+          set -e
+          cat plan.txt
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" -ne 1 ]
+
+      - name: Write the summary
+        if: always() && steps.plan.outcome != 'skipped'
+        run: |
+          {
+            echo "### Terraform plan (terraform/local, against moto)"
+            echo
+            echo "\`$(grep -E '^(Plan:|No changes)' plan.txt || echo 'plan failed: see the log')\`"
+            echo
+            echo "<details><summary>Full plan</summary>"
+            echo
+            echo '```'
+            cat plan.txt
+            echo '```'
+            echo "</details>"
+            echo
+            echo "_moto starts empty in CI, so every resource shows as to add._"
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Edits the bot's last comment instead of adding a new one per push.
+      - name: Comment on the PR
+        if: always() && github.event_name == 'pull_request' && steps.plan.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file comment.md --edit-last --create-if-none
