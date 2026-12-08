@@ -28,7 +28,7 @@ policies/         IAM policy documents (JSON), incl. the deny-spend guardrail fo
 terraform/bootstrap/  the S3 bucket that holds Terraform state (local state, run once)
 terraform/local/      Terraform against moto (network.tf, storage.tf, iam.tf, ...)
 terraform/modules/    reusable modules (network: VPC, subnets per AZ, routing, app security group)
-k8s/              Manifests / Helm values, from phase 3
+k8s/                  kind cluster config and the app's Kubernetes manifests
 diagrams/         Editable diagram sources (exported PDFs live outside the repo)
 ```
 
@@ -120,3 +120,13 @@ After adding or changing a module's `source`, run `terraform init` again.
 `fmt -check` and `validate`, then a `plan` against a moto server started inside the job.
 On a pull request the plan is posted as a comment. moto starts empty, so the plan always shows
 every resource as new; real diffs come with real AWS state in Phase 7.
+
+## Kubernetes (Day 9, kind)
+
+```bash
+kind create cluster --config k8s/kind-config.yaml       # 3 nodes in Docker, about a minute
+docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
+kubectl apply -k k8s/app && kubectl -n infra-ascent rollout status deploy/app
+kubectl -n infra-ascent port-forward svc/app 8080:80    # then: curl localhost:8080/info
+kind delete cluster --name ascent                       # remove it all
+```

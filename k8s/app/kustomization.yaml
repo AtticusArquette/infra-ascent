@@ -1,0 +1,9 @@
+# kubectl apply -k k8s/app  applies these as one set. Kustomize also sorts them so the
+# Namespace is created before the things inside it (plain "apply -f" goes by file name,
+# and deployment.yaml sorts before namespace.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml

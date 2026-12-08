@@ -1,0 +1,9 @@
+# Everything for the app lives in its own namespace: one place to look, one thing to delete.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra-ascent
+  labels:
+    # Pod Security Admission: refuse any pod in this namespace that breaks the "restricted"
+    # profile (root user, privilege escalation, extra Linux capabilities, no seccomp...).
+    pod-security.kubernetes.io/enforce: restricted

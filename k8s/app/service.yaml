@@ -1,0 +1,15 @@
+# A stable name and IP in front of the pods. Pods come and go (new IPs each time);
+# "app.infra-ascent.svc" stays the same and only forwards to pods that are READY.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: infra-ascent
+spec:
+  type: ClusterIP # reachable inside the cluster only; kubectl port-forward to reach it from WSL
+  selector:
+    app.kubernetes.io/name: infra-ascent-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
