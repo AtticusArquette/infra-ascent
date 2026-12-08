@@ -1,4 +1,7 @@
-# infra-ascent Kubernetes CI: check the manifests on every change under k8s/. No cluster needed.
+# infra-ascent Kubernetes CI, two jobs, cheapest first (ADR 0012):
+#   manifests: about 20 seconds, reads the files, no cluster
+#   smoke:     a few minutes, runs the app on a real kind cluster and tests it
+# The manifests job:
 # 1. kubectl kustomize renders exactly what "kubectl apply -k" would send.
 # 2. kubeconform checks it against the Kubernetes 1.37 schemas (typos, wrong types).
 # 3. check_manifests.py applies our own rules (ADR 0011).
@@ -7,10 +10,26 @@ name: k8s
 
 on:
   pull_request:
-    paths: ["k8s/**", "scripts/check_manifests.py", ".github/workflows/k8s.yml"]
+    paths:
+      - "k8s/**"
+      - "app/**" # the smoke job runs the app, so app changes count too
+      - "Dockerfile"
+      - "requirements.txt"
+      - "compose.yaml"
+      - "scripts/check_manifests.py"
+      - "scripts/smoke_k8s.sh"
+      - ".github/workflows/k8s.yml"
   push:
     branches: [main]
-    paths: ["k8s/**", "scripts/check_manifests.py", ".github/workflows/k8s.yml"]
+    paths:
+      - "k8s/**"
+      - "app/**" # the smoke job runs the app, so app changes count too
+      - "Dockerfile"
+      - "requirements.txt"
+      - "compose.yaml"
+      - "scripts/check_manifests.py"
+      - "scripts/smoke_k8s.sh"
+      - ".github/workflows/k8s.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,6 +43,8 @@ env:
   K8S_VERSION: "1.37.0" # same as the kind node image
   KUBECONFORM_VERSION: "0.8.0"
   KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  KIND_VERSION: "0.33.0"
+  KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
 
 jobs:
   manifests:
@@ -57,3 +78,32 @@ jobs:
 
       - name: House rules (check_manifests.py)
         run: python scripts/check_manifests.py < /tmp/rendered.yaml
+
+  smoke:
+    name: smoke test (kind)
+    needs: manifests # fail fast: no cluster if the files are already wrong
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner image has a kind already, but GitHub changes its version when it likes.
+      - name: Install kind
+        run: |
+          curl -fsSLo /tmp/kind "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256}  /tmp/kind" | sha256sum -c
+          sudo install -m 0755 /tmp/kind /usr/local/bin/kind
+
+      - name: Create the cluster
+        run: kind create cluster --config k8s/kind-config.yaml --wait 120s
+
+      - name: Build the image and load it
+        run: |
+          docker compose build app
+          kind load docker-image infra-ascent-app:0.1.0 --name ascent
+
+      # No clean-up step: GitHub deletes the whole virtual machine after the job.
+      - name: Deploy and test
+        run: scripts/smoke_k8s.sh
