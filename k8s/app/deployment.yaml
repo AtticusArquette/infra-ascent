@@ -76,7 +76,7 @@ spec:
               memory: 256Mi  # over this, the container is killed (OOMKilled)
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
       volumes:
