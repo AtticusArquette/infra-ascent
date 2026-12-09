@@ -3,6 +3,7 @@
 #   smoke:     a few minutes, runs the app on a real kind cluster and tests it
 # The manifests job:
 # 1. kubectl kustomize renders exactly what "kubectl apply -k" would send.
+#    helm template renders the chart once per environment's values file.
 # 2. kubeconform checks it against the Kubernetes 1.37 schemas (typos, wrong types).
 # 3. check_manifests.py applies our own rules (ADR 0011).
 # Every third-party action is pinned to a full commit SHA (ADR 0005).
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "k8s/**"
+      - "charts/**"
       - "app/**" # the smoke job runs the app, so app changes count too
       - "Dockerfile"
       - "requirements.txt"
@@ -23,6 +25,7 @@ on:
     branches: [main]
     paths:
       - "k8s/**"
+      - "charts/**"
       - "app/**" # the smoke job runs the app, so app changes count too
       - "Dockerfile"
       - "requirements.txt"
@@ -43,6 +46,7 @@ env:
   K8S_VERSION: "1.37.0" # same as the kind node image
   KUBECONFORM_VERSION: "0.8.0"
   KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  HELM_VERSION: "v4.3.3"
   KIND_VERSION: "0.33.0"
   KIND_SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
 
@@ -67,11 +71,29 @@ jobs:
           sudo tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
           pip install --quiet PyYAML==6.0.4
 
+      # setup-helm downloads the version below and checks it against its published checksum.
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Lint the chart
+        run: |
+          helm lint charts/app --strict
+          for env in dev staging; do helm lint charts/app --strict -f "charts/app/values-$env.yaml"; done
+
+      # Everything that would be applied, in one file: Kustomize, Traefik, and the chart once
+      # per environment, each rendered exactly as "helm install" would render it.
       - name: Render
         run: |
-          kubectl kustomize k8s/app > /tmp/rendered.yaml
-          echo "---" >> /tmp/rendered.yaml
-          cat k8s/traefik/traefik.yaml >> /tmp/rendered.yaml
+          {
+            kubectl kustomize k8s/app
+            echo "---"
+            cat k8s/traefik/traefik.yaml
+            for env in dev staging; do
+              echo "---"
+              helm template "$env" charts/app -n infra-ascent -f "charts/app/values-$env.yaml"
+            done
+          } > /tmp/rendered.yaml
 
       - name: Schemas (kubeconform)
         run: kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" /tmp/rendered.yaml

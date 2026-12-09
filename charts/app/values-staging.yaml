@@ -1,0 +1,6 @@
+# staging: more pods and a shorter warm-up, as production might have.
+replicaCount: 3
+config:
+  WARMUP_SECONDS: "5"
+ingress:
+  host: staging.app.localhost

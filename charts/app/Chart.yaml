@@ -1,0 +1,8 @@
+# The app as a Helm chart: the same manifests as k8s/app, with the values that change between
+# environments pulled out into values files (ADR 0013).
+apiVersion: v2 # the chart format for Helm 3 and 4
+name: infra-ascent-app
+description: The infra-ascent demo FastAPI app
+type: application
+version: 0.1.0      # the chart's own version: bump it when a template changes
+appVersion: "0.1.0" # the app version it deploys by default (the image tag)

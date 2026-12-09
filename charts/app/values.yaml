@@ -1,0 +1,29 @@
+# Defaults. An environment's file (values-dev.yaml, values-staging.yaml) overrides only what
+# differs. See what a release really got with: helm get values <release> --all -n infra-ascent
+
+replicaCount: 2
+
+image:
+  repository: infra-ascent-app
+  tag: ""                   # empty = the chart's appVersion
+  pullPolicy: IfNotPresent  # loaded onto the kind nodes with "kind load", never pulled
+
+# Every key becomes an environment variable in the app (through a ConfigMap).
+config:
+  WARMUP_SECONDS: "10"
+
+# Created by hand, never by the chart, so its value is never in git or in Helm's history
+# (ADR 0011). Every release in the namespace mounts the same one.
+existingSecret: app-secrets
+
+ingress:
+  enabled: true
+  className: traefik
+  host: app.localhost
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

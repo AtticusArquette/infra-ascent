@@ -1,0 +1,3 @@
+# dev: the defaults, on its own hostname.
+ingress:
+  host: dev.app.localhost

@@ -1,0 +1,5 @@
+{{ .Release.Name }} is installed: {{ .Values.replicaCount }} pod(s), WARMUP_SECONDS={{ .Values.config.WARMUP_SECONDS }}.
+{{- if .Values.ingress.enabled }}
+Try it:  curl http://{{ .Values.ingress.host }}:8088/info
+{{- end }}
+History: helm history {{ .Release.Name }} -n {{ .Release.Namespace }}
