@@ -1,0 +1,25 @@
+# The dev release, deployed by Argo CD from git instead of by "helm upgrade" from a laptop.
+# Argo CD checks main every ~2-3 minutes, renders charts/app with values-dev.yaml, and makes
+# the cluster match. Apply once with: kubectl apply -f gitops/apps/dev.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dev
+  namespace: argocd # Applications live in Argo CD's namespace, whatever they deploy to
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:AtticusArquette/infra-ascent.git # must match the repo Secret's url
+    targetRevision: main # the branch Argo CD follows: merging to main IS the deploy
+    path: charts/app
+    helm:
+      releaseName: dev
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc # this same cluster
+    namespace: infra-ascent
+  syncPolicy:
+    automated:
+      prune: true    # delete objects that disappear from git
+      selfHeal: true # undo changes made in the cluster by hand
