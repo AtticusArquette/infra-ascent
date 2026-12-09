@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Deploy the app to the local kind cluster and prove it works. The same script runs in CI and
-# on your machine. Safe to run again: every step is idempotent.
+# Deploy the app's Helm chart (the dev release) to the local kind cluster and prove it works.
+# The same script runs in CI and on your machine. Safe to run again: every step is idempotent.
 #
+# Needs:     kind, kubectl, helm
 # Before it: kind create cluster --config k8s/kind-config.yaml
 #            docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
 # Usage:     scripts/smoke_k8s.sh
 set -euo pipefail # stop on an error, on an unset variable, or if any part of a pipe fails
 cd "$(dirname "$0")/.." # the repo root, wherever you call this from
 
-URL=http://app.localhost:8088
+URL=http://dev.app.localhost:8088
+RELEASE=dev
 NS=infra-ascent
 WORK=$(mktemp -d)
 
 # Always name the cluster, so this can never deploy to whatever kubectl happens to point at.
 k() { kubectl --context kind-ascent "$@"; }
+h() { helm --kube-context kind-ascent "$@"; }
 
 # Runs on every exit. On a failure, print what you'd look at first: in CI the cluster is gone
 # a minute later, so this output is all you get.
@@ -26,7 +29,8 @@ finish() {
     k get pods -A -o wide || true
     k -n "$NS" get endpointslices || true
     k get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -15 || true
-    k -n "$NS" logs deploy/app --tail=15 || true
+    k -n "$NS" logs "deploy/$RELEASE" --tail=15 || true
+    h -n "$NS" history "$RELEASE" || true
     k -n traefik logs deploy/traefik --tail=15 || true
   fi
   rm -rf "$WORK"
@@ -34,14 +38,17 @@ finish() {
 trap finish EXIT
 
 echo "1. Deploy"
-k apply -f k8s/app/namespace.yaml
+k apply -f k8s/namespace.yaml
 # Create the Secret only if it isn't there, so a second run keeps the same value.
 k -n "$NS" get secret app-secrets >/dev/null 2>&1 ||
   k -n "$NS" create secret generic app-secrets --from-literal=api-token="$(openssl rand -hex 16)"
-k apply -k k8s/app
 k apply -f k8s/traefik/traefik.yaml
-k -n "$NS" rollout status deploy/app --timeout=180s
 k -n traefik rollout status deploy/traefik --timeout=180s
+# "upgrade --install" installs the first time and upgrades after that, so it's safe to repeat.
+h upgrade --install "$RELEASE" charts/app -n "$NS" -f "charts/app/values-$RELEASE.yaml" --wait --timeout 3m
+
+echo "1b. helm test: the Service answers from inside the cluster"
+h test "$RELEASE" -n "$NS" --logs
 
 echo "2. Wait for the app to answer through Traefik"
 for attempt in $(seq 1 30); do
@@ -67,8 +74,8 @@ while [ ! -e "$WORK/stop" ]; do
   curl -s -o /dev/null -m 2 -w '%{http_code}\n' "$URL/info" || true
   sleep 0.1
 done > "$WORK/codes" &
-k -n "$NS" rollout restart deploy/app
-k -n "$NS" rollout status deploy/app --timeout=180s
+k -n "$NS" rollout restart "deploy/$RELEASE"
+k -n "$NS" rollout status "deploy/$RELEASE" --timeout=180s
 sleep 8 # the last old pod is still in its 5-second preStop sleep
 touch "$WORK/stop"
 wait

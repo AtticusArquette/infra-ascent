@@ -3,7 +3,7 @@
 The "restricted" Pod Security Standard doesn't require a read-only root filesystem, memory
 limits or pinned image tags, and it ignores service account tokens. This script does.
 
-Usage:  kubectl kustomize k8s/app | python scripts/check_manifests.py
+Usage:  helm template dev charts/app -f charts/app/values-dev.yaml | python scripts/check_manifests.py
 Exit code 0 = all rules pass, 1 = at least one problem, or nothing to check.
 """
 

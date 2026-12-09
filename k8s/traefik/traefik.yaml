@@ -1,5 +1,5 @@
 # Traefik: the ingress controller. It watches Ingress objects and proxies HTTP to matching pods.
-# Apply AFTER k8s/app: it needs the infra-ascent namespace for its Role.
+# Apply AFTER k8s/namespace.yaml: it needs the infra-ascent namespace for its Role.
 apiVersion: v1
 kind: Namespace
 metadata:

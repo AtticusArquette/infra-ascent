@@ -28,7 +28,7 @@ policies/         IAM policy documents (JSON), incl. the deny-spend guardrail fo
 terraform/bootstrap/  the S3 bucket that holds Terraform state (local state, run once)
 terraform/local/      Terraform against moto (network.tf, storage.tf, iam.tf, ...)
 terraform/modules/    reusable modules (network: VPC, subnets per AZ, routing, app security group)
-k8s/                  kind cluster config and the app's Kubernetes manifests
+k8s/                  kind cluster config, namespace and Traefik
 diagrams/         Editable diagram sources (exported PDFs live outside the repo)
 ```
 
@@ -126,8 +126,10 @@ every resource as new; real diffs come with real AWS state in Phase 7.
 ```bash
 kind create cluster --config k8s/kind-config.yaml       # 3 nodes in Docker, about a minute
 docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
-kubectl apply -k k8s/app
+kubectl apply -f k8s/namespace.yaml
 kubectl -n infra-ascent create secret generic app-secrets --from-literal=api-token=test   # first time only
-kubectl apply -f k8s/traefik/traefik.yaml               # then: curl http://app.localhost:8088/info
+kubectl apply -f k8s/traefik/traefik.yaml
+helm upgrade --install dev charts/app -n infra-ascent -f charts/app/values-dev.yaml --wait
+curl http://dev.app.localhost:8088/info                 # or test the lot: scripts/smoke_k8s.sh
 kind delete cluster --name ascent                       # remove it all
 ```

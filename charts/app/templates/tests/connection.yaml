@@ -1,0 +1,44 @@
+# "helm test <release>" runs this pod once and reports whether it succeeded.
+# It calls the release's Service from inside the cluster, so it checks the Service's selector
+# and ports, not just the pods. It uses the app's own image, which is already on the nodes.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-test-connection
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    # delete the previous test pod before the next run, and this one when it passes
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      # urlopen raises an error on a failed connection or any non-2xx answer: exit code 1
+      command:
+        - python
+        - -c
+        - |
+          import urllib.request
+          r = urllib.request.urlopen("http://{{ .Release.Name }}/info", timeout=5)
+          print(r.status, r.read().decode())
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
