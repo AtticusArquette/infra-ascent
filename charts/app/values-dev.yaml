@@ -1,3 +1,4 @@
 # dev: the defaults, on its own hostname.
+replicaCount: 3
 ingress:
   host: dev.app.localhost
