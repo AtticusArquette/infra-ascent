@@ -31,9 +31,6 @@ rules:
   - apiGroups: [networking.k8s.io]
     resources: [ingresses]
     verbs: [get, list, watch]
-  - apiGroups: [networking.k8s.io]
-    resources: [ingresses/status]
-    verbs: [update] # to write that address
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -117,7 +114,6 @@ spec:
             - --providers.kubernetesingress=true
             - --providers.kubernetesingress.ingressclass=traefik
             - --providers.kubernetesingress.namespaces=infra-ascent
-            - --providers.kubernetesingress.ingressendpoint.ip=127.0.0.1 # write an address into each Ingress status: Argo CD needs one to call it Healthy
             - --accesslog=true # one log line per request: which pod answered, status, time
             - --global.checknewversion=false
             - --global.sendanonymoususage=false
