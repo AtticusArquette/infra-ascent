@@ -1,0 +1,23 @@
+# The Sealed Secrets controller, installed with:
+#   kubectl apply --server-side -k gitops/sealed-secrets
+# Load the sealing key FIRST (scripts/sealing_key.sh load). Otherwise the controller makes its
+# own key, and nothing already sealed in git will decrypt (ADR 0015).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # v0.41.2's release asset, committed unchanged. The copy in git is the pin: a release asset
+  # can be re-uploaded, a committed file can't change without a commit. Check it against the
+  # release with: sha256sum gitops/sealed-secrets/controller.yaml
+  #   5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
+  - controller.yaml
+patches:
+  # By default the controller makes a new sealing key every 30 days. On a cluster we rebuild
+  # from git, a key made inside the cluster is a key missing from the backup, so we turn that
+  # off and renew deliberately instead (ADR 0015).
+  - target:
+      kind: Deployment
+      name: sealed-secrets-controller
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args
+        value: ["--key-renew-period=0"]

@@ -38,3 +38,7 @@ kubeconfig*
 Thumbs.db
 *.swp
 .vscode/
+
+# Day 15: keys and unsealed Secrets never go in git (ADR 0015)
+*.key
+*.unsealed.yaml
