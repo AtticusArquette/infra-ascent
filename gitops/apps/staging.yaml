@@ -1,0 +1,34 @@
+# The staging release (ADR 0017). Unlike dev, it doesn't follow main: it runs one commit,
+# pinned below by its full SHA. Promoting means moving the pin to a commit that dev has run
+# Healthy, with scripts/promote.py and a PR. Everything at that commit is pinned together:
+# the chart, its defaults and values-staging.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: staging
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0" # with dev: needs the namespace, Traefik and its Secret
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:AtticusArquette/infra-ascent.git
+    targetRevision: ed76b80c460d82186bd379d156d82815dee50bf2 # set by scripts/promote.py: a full commit SHA, never a branch or tag
+    path: charts/app
+    helm:
+      releaseName: staging
+      valueFiles:
+        - values-staging.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infra-ascent-staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

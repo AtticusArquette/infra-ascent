@@ -1,5 +1,5 @@
 # Traefik: the ingress controller. It watches Ingress objects and proxies HTTP to matching pods.
-# Apply AFTER k8s/namespace.yaml: it needs the infra-ascent namespace for its Role.
+# Deployed by Argo CD (gitops/apps/traefik.yaml, wave -2), after the namespaces its Roles live in.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -14,8 +14,9 @@ metadata:
   namespace: traefik
 ---
 # RBAC, as narrow as it goes. Traefik's documented ClusterRole can read every Secret in the
-# cluster. This one only looks inside infra-ascent: a Role there, plus the two kinds of
-# object that don't live in any namespace.
+# cluster. This one only looks inside the app's namespaces: the same Role and RoleBinding in
+# each (infra-ascent for dev, infra-ascent-staging for staging), plus the two kinds of object
+# that don't live in any namespace. A new environment needs its namespace added here too.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -40,6 +41,39 @@ kind: RoleBinding
 metadata:
   name: traefik
   namespace: infra-ascent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: traefik
+subjects:
+  - kind: ServiceAccount
+    name: traefik
+    namespace: traefik
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: traefik
+  namespace: infra-ascent-staging
+rules:
+  - apiGroups: [""]
+    resources: [services, secrets] # secrets: TLS certificates live there
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses/status]
+    verbs: [update] # to write that address
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: traefik
+  namespace: infra-ascent-staging
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -116,7 +150,7 @@ spec:
             - --ping.entrypoint=ping
             - --providers.kubernetesingress=true
             - --providers.kubernetesingress.ingressclass=traefik
-            - --providers.kubernetesingress.namespaces=infra-ascent
+            - --providers.kubernetesingress.namespaces=infra-ascent,infra-ascent-staging
             - --providers.kubernetesingress.ingressendpoint.ip=127.0.0.1 # write an address into each Ingress status: Argo CD needs one to call it Healthy
             - --accesslog=true # one log line per request: which pod answered, status, time
             - --global.checknewversion=false

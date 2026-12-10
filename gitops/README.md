@@ -1,4 +1,4 @@
-# GitOps with Argo CD and Sealed Secrets (ADRs 0014, 0015, 0016)
+# GitOps with Argo CD and Sealed Secrets (ADRs 0014 to 0017)
 
 Git is the only way to change what runs. Argo CD watches `main` and keeps the cluster matching it,
 including Traefik, the Sealed Secrets controller and Argo CD itself (the app of apps). Secrets are
@@ -10,7 +10,7 @@ in git too, encrypted as SealedSecrets: only a cluster holding the sealing key c
 kind create cluster --config k8s/kind-config.yaml
 docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
 scripts/bootstrap_dev.sh
-kubectl -n argocd get applications -w   # all seven reach Synced / Healthy, in wave order
+kubectl -n argocd get applications -w   # all nine reach Synced / Healthy
 ```
 
 `bootstrap_dev.sh` needs the sealing key in `~/.secrets/infra-ascent`. Lost it? Restore it from
@@ -25,16 +25,34 @@ Application then deploys `apps/`, lowest sync wave first, waiting for each wave 
 
 | Wave | Application | Deploys | prune |
 |---|---|---|---|
-| -3 | `namespaces` | `k8s/namespace.yaml` | no |
+| -3 | `namespaces` | `k8s/namespace.yaml` (infra-ascent, infra-ascent-staging) | no |
 | -3 | `sealed-secrets` | `sealed-secrets/` (controller v0.41.2, vendored) | no |
 | -3 | `argocd` | `argocd/` (Argo CD v3.6.4 managing itself) | no |
 | -2 | `traefik` | `k8s/traefik/` | no |
-| -1 | `dev-secrets` | `secrets/dev/` (the app's SealedSecrets) | yes |
-| 0 | `dev` | `charts/app` with `values-dev.yaml` | yes |
+| -1 | `dev-secrets` | `secrets/dev/` (sealed for infra-ascent) | yes |
+| -1 | `staging-secrets` | `secrets/staging/` (sealed for infra-ascent-staging) | yes |
+| 0 | `dev` | `charts/app` with `values-dev.yaml`, from `main` | yes |
+| 0 | `staging` | `charts/app` with `values-staging.yaml`, from a pinned commit | yes |
 
 Platform apps never prune: a bad commit must not be able to delete a namespace, the ingress or
 Argo CD itself. `bootstrap/` (Argo CD's sealed repo key) is applied by the script only.
 To add an Application, add a file to `apps/` with a sync wave; `scripts/check_apps.py` runs in CI.
+
+## Promote dev to staging (ADR 0017)
+
+dev runs whatever is on `main`. staging runs one commit, pinned by its full SHA in
+`apps/staging.yaml`. Once dev runs a change Synced and Healthy, promote it:
+
+```bash
+python scripts/promote.py --dry-run   # what staging would gain: commits and chart files
+python scripts/promote.py             # rewrites the pin to dev's commit
+git switch -c promote-staging-<sha> && git commit -am "Promote <sha> to staging"
+git push -u origin HEAD && gh pr create --fill
+```
+
+Rolling staging back is the same edit with an older SHA. `check_apps.py` refuses a pin that is a
+branch, a tag, a short SHA, or a commit that never reached `main`. Secrets aren't promoted: each
+environment has its own, sealed for its own namespace.
 
 ## Seal a Secret
 

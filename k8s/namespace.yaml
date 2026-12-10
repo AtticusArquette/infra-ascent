@@ -1,9 +1,18 @@
-# Everything for the app lives in its own namespace: one place to look, one thing to delete.
+# The app's namespaces, one per environment: one place to look, one thing to delete, and a
+# SealedSecret sealed for one can't be read in the other (ADR 0015, 0017).
+# Deployed by Argo CD (gitops/apps/namespaces.yaml, wave -3).
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: infra-ascent
+  name: infra-ascent # dev
   labels:
     # Pod Security Admission: refuse any pod in this namespace that breaks the "restricted"
     # profile (root user, privilege escalation, extra Linux capabilities, no seccomp...).
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: infra-ascent-staging
+  labels:
     pod-security.kubernetes.io/enforce: restricted

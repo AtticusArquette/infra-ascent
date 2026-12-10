@@ -1,5 +1,6 @@
 # Checks what Argo CD will read, before it reads it (ADR 0016):
-#   check_apps.py  every Application points at a real folder, with a sync wave
+#   check_apps.py  every Application points at a real folder, with a sync wave, on main or a
+#                  pinned commit that reached main (staging, ADR 0017)
 #   kustomize      the Argo CD and Sealed Secrets folders still build
 # Every third-party action is pinned to a full commit SHA (ADR 0005).
 name: gitops
@@ -35,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # full history: check_apps.py checks that a pinned SHA reached main
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
