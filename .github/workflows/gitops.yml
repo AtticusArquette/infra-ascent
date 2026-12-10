@@ -1,0 +1,53 @@
+# Checks what Argo CD will read, before it reads it (ADR 0016):
+#   check_apps.py  every Application points at a real folder, with a sync wave
+#   kustomize      the Argo CD and Sealed Secrets folders still build
+# Every third-party action is pinned to a full commit SHA (ADR 0005).
+name: gitops
+
+on:
+  pull_request:
+    paths:
+      - "gitops/**"
+      - "k8s/**"
+      - "scripts/check_apps.py"
+      - ".github/workflows/gitops.yml"
+  push:
+    branches: [main]
+    paths:
+      - "gitops/**"
+      - "k8s/**"
+      - "scripts/check_apps.py"
+      - ".github/workflows/gitops.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitops-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: check Applications
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - run: pip install --quiet PyYAML==6.0.4
+
+      - name: Applications (check_apps.py)
+        run: python scripts/check_apps.py
+
+      # kubectl is on the runner image; "kubectl kustomize" builds without a cluster.
+      - name: Kustomize builds
+        run: |
+          kubectl kustomize gitops/argocd > /dev/null
+          kubectl kustomize gitops/sealed-secrets > /dev/null
+          echo "OK: both kustomizations build"

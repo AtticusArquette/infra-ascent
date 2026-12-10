@@ -1,11 +1,13 @@
 # The dev release, deployed by Argo CD from git instead of by "helm upgrade" from a laptop.
 # Argo CD checks main every ~2-3 minutes, renders charts/app with values-dev.yaml, and makes
-# the cluster match. Apply once with: kubectl apply -f gitops/apps/dev.yaml
+# the cluster match. Deployed by the root app (gitops/root.yaml, ADR 0016).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: dev
   namespace: argocd # Applications live in Argo CD's namespace, whatever they deploy to
+  annotations:
+    argocd.argoproj.io/sync-wave: "0" # last: needs the namespace, Traefik and app-secrets
 spec:
   project: default
   source:
@@ -23,3 +25,9 @@ spec:
     automated:
       prune: true    # delete objects that disappear from git
       selfHeal: true # undo changes made in the cluster by hand
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

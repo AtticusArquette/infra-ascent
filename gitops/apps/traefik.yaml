@@ -1,0 +1,29 @@
+# Traefik, the ingress controller. Wave -2: its Role lives in the infra-ascent namespace (wave -3).
+# Under Argo CD a fix made by hand is undone by self-heal, and a fix lost from git shows as
+# OutOfSync: the Day 15 Traefik bug can't hide again.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2" # root applies lower waves first and waits for them to be Healthy
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:AtticusArquette/infra-ascent.git
+    targetRevision: main
+    path: k8s/traefik
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry: # a first sync can race a controller that is still starting: try again rather than fail
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

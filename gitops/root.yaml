@@ -1,0 +1,21 @@
+# The root of the app of apps (ADR 0016). The one Application applied by hand, by
+# scripts/bootstrap_dev.sh. It deploys every Application in gitops/apps, in sync-wave order,
+# and each of those deploys its part of the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:AtticusArquette/infra-ascent.git
+    targetRevision: main
+    path: gitops/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd # where the child Applications live
+  syncPolicy:
+    automated:
+      prune: true    # delete a file from gitops/apps and its Application goes (its objects stay: no finalizer)
+      selfHeal: true

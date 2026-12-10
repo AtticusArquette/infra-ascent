@@ -1,0 +1,30 @@
+# The infra-ascent namespace (restricted Pod Security). Wave -3: everything else lives in it.
+# prune: false on platform apps. Pruning a Namespace deletes everything inside it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: namespaces
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3" # root applies lower waves first and waits for them to be Healthy
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:AtticusArquette/infra-ascent.git
+    targetRevision: main
+    path: k8s
+    directory:
+      include: namespace.yaml # k8s/ also holds kind-config.yaml, which is not a Kubernetes object
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: infra-ascent
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    retry: # a first sync can race a controller that is still starting: try again rather than fail
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
