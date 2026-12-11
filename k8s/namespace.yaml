@@ -16,3 +16,12 @@ metadata:
   name: infra-ascent-staging
   labels:
     pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring # kube-prometheus-stack (ADR 0018)
+  labels:
+    # privileged, not restricted: node-exporter reads each node's own CPU, disks and network
+    # (hostNetwork, hostPID, host paths). Nothing else runs here.
+    pod-security.kubernetes.io/enforce: privileged

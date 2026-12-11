@@ -1,0 +1,39 @@
+# kube-prometheus-stack: Prometheus, Grafana, node-exporter, kube-state-metrics (ADR 0018).
+# Two sources: the chart from its Helm repo at an exact version, and our values from git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1" # last: the apps come up first, monitoring after
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.2.1
+      helm:
+        releaseName: kps
+        valueFiles:
+          - $values/gitops/monitoring/values.yaml
+    - repoURL: ssh://git@ssh.github.com:443/AtticusArquette/infra-ascent.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # The Prometheus CRDs are too big for a normal apply (the last-applied annotation
+      # passes Kubernetes' 256 KB limit); server-side apply doesn't keep that annotation.
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,31 @@
+# kube-prometheus-stack on kind (ADR 0018): a lab, not production. Chart defaults otherwise.
+
+alertmanager:
+  enabled: false # nothing to route alerts to yet
+
+prometheus:
+  prometheusSpec:
+    retention: 2d # a lab cluster lives hours, not months
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+      limits: {memory: 1Gi}
+    # Also pick up ServiceMonitors and rules that aren't part of this Helm release (our app's, later)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+grafana:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+# kind's control plane listens on 127.0.0.1 inside its node container, so Prometheus can't
+# reach these. Left on, they'd only show as permanently down targets and firing alerts.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
