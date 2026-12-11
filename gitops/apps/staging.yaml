@@ -13,7 +13,7 @@ spec:
   project: default
   source:
     repoURL: git@github.com:AtticusArquette/infra-ascent.git
-    targetRevision: ed76b80c460d82186bd379d156d82815dee50bf2 # set by scripts/promote.py: a full commit SHA, never a branch or tag
+    targetRevision: 6436cec41553f53b346a671e21a0bea907c23257 # set by scripts/promote.py: a full commit SHA, never a branch or tag
     path: charts/app
     helm:
       releaseName: staging
