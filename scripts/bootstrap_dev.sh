@@ -11,6 +11,7 @@
 #        and main on GitHub holding what you want deployed: Argo CD reads main, not your laptop.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+START=$SECONDS # bash counts seconds since the shell started; the difference is our run time
 
 k() { kubectl --context kind-ascent "$@"; }
 
@@ -41,5 +42,5 @@ echo "==> 5/5 the root Application"
 k apply -f gitops/root.yaml
 
 echo
-echo "Done. Argo CD builds the rest in sync waves. Watch with:"
+echo "Done in $(( (SECONDS - START) / 60 ))m$(( (SECONDS - START) % 60 ))s. Argo CD builds the rest in sync waves. Watch with:"
 echo "  kubectl -n argocd get applications -w"
