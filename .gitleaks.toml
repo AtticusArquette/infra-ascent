@@ -1,0 +1,13 @@
+# gitleaks: the default rules, plus one narrow allowlist.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "SealedSecret ciphertext: encrypted to the cluster's sealing key, safe in git by design (ADR 0015)"
+# Only the generic keyword+entropy rule, and only on a "key: Ag<100+ base64>" line.
+# No paths: a path match makes gitleaks skip the whole file, which would hide real secrets too.
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = [
+  '''[A-Za-z0-9_.-]+:\s*Ag[A-Za-z0-9+/=]{100,}''',
+]
