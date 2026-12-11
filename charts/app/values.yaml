@@ -11,6 +11,7 @@ image:
 # Every key becomes an environment variable in the app (through a ConfigMap).
 config:
   WARMUP_SECONDS: "10"
+  GREETING: "hello from day 17"
 
 # Created by hand, never by the chart, so its value is never in git or in Helm's history
 # (ADR 0011). Every release in the namespace mounts the same one.
