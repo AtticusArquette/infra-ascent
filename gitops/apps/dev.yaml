@@ -11,7 +11,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:AtticusArquette/infra-ascent.git # must match the repo Secret's url
+    repoURL: ssh://git@ssh.github.com:443/AtticusArquette/infra-ascent.git # must match the repo Secret's url
     targetRevision: main # the branch Argo CD follows: merging to main IS the deploy
     path: charts/app
     helm:
