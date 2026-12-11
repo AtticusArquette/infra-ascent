@@ -13,11 +13,16 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
-
 grafana:
   resources:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {memory: 256Mi}
+  # First start (migrations, internal APIs) can take minutes on a busy laptop. The default
+  # liveness probe killed Grafana before it opened port 3000, so it restarted forever (Day 18).
+  # Readiness keeps its defaults: failing it only holds traffic back, it never restarts the pod.
+  livenessProbe:
+    initialDelaySeconds: 300
+    failureThreshold: 10
 
 # kind's control plane listens on 127.0.0.1 inside its node container, so Prometheus can't
 # reach these. Left on, they'd only show as permanently down targets and firing alerts.
