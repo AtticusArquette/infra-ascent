@@ -35,6 +35,13 @@ patches:
               if obj.status.health.message ~= nil then
                 hs.message = obj.status.health.message
               end
+              -- Mid-creation an app is OutOfSync but Healthy: what exists is fine and missing
+              -- objects don't count (Argo CD 3.4). Healthy only means done once it's Synced too
+              -- (Day 17: dev went OutOfSync/Healthy, so root started the next wave early).
+              if hs.status == "Healthy" and (obj.status.sync == nil or obj.status.sync.status ~= "Synced") then
+                hs.status = "Progressing"
+                hs.message = "Healthy but not yet Synced: still being created"
+              end
             end
           end
           return hs
