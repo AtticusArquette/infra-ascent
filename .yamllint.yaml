@@ -1,0 +1,13 @@
+extends: default
+ignore: |
+  charts/*/templates/
+rules:
+  line-length: disable      # SealedSecret ciphertext and long kubectl args
+  document-start: disable   # no leading --- required
+  truthy:
+    check-keys: false       # GitHub Actions' "on:" key
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    spaces: consistent
+    indent-sequences: whatever   # kubectl, kustomize and upstream manifests often don't indent lists

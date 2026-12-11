@@ -1,0 +1,36 @@
+# Fast local copies of the CI checks: a commit that passes here should pass CI.
+# Install once per clone: pre-commit install. Check everything: pre-commit run --all-files
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format --check
+        entry: ruff format --check
+        language: system
+        types: [python]
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check
+        language: system
+        types: [python]
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+      - id: yamllint
+        name: yamllint
+        entry: yamllint --strict
+        language: system
+        types: [yaml]
+      - id: check-apps
+        name: Argo CD Applications (check_apps.py)
+        entry: python scripts/check_apps.py
+        language: system
+        pass_filenames: false
+        files: ^gitops/
+      - id: check-secrets
+        name: no plain Secrets in git (check_secrets_in_git.py)
+        entry: python scripts/check_secrets_in_git.py
+        language: system
+        pass_filenames: false
