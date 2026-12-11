@@ -15,6 +15,9 @@ START=$SECONDS # bash counts seconds since the shell started; the difference is 
 
 k() { kubectl --context kind-ascent "$@"; }
 
+echo "==> 0/5 images onto the nodes (pulled once on the laptop, then copied locally)"
+scripts/preload_images.sh
+
 # The chain: Argo CD can't read the private repo without its key -> the key is a SealedSecret
 # -> unsealing it needs the controller -> the controller needs the sealing key.
 echo "==> 1/5 sealing key (before the controller, or it makes a key of its own)"
@@ -25,7 +28,7 @@ k apply --server-side -k gitops/sealed-secrets
 k wait --for=condition=Established crd/sealedsecrets.bitnami.com --timeout=60s
 k -n kube-system rollout status deploy/sealed-secrets-controller --timeout=180s
 
-echo "==> 3/5 Argo CD (first run on a new cluster: a few minutes of image pulls)"
+echo "==> 3/5 Argo CD"
 k apply --server-side --force-conflicts -k gitops/argocd
 k wait --for=condition=Established crd/applications.argoproj.io --timeout=60s
 k -n argocd rollout status deploy/argocd-repo-server --timeout=600s
