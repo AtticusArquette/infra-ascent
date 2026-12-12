@@ -127,7 +127,7 @@ jobs:
       - name: Build the image and load it
         run: |
           docker compose build app
-          kind load docker-image infra-ascent-app:0.1.0 --name ascent
+          kind load docker-image infra-ascent-app:0.2.0 --name ascent
 
       # No clean-up step: GitHub deletes the whole virtual machine after the job.
       - name: Deploy and test

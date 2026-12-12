@@ -4,3 +4,10 @@ config:
   WARMUP_SECONDS: "5"
 ingress:
   host: staging.app.localhost
+
+# Pinned to the previous release until promotion (delete both blocks to promote):
+# 0.1.0 has no /metrics, so don't scrape it.
+image:
+  tag: "0.1.0"
+serviceMonitor:
+  enabled: false

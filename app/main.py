@@ -8,6 +8,7 @@ Endpoints:
   GET /healthz  liveness: "the process is alive"     -> 200 always
   GET /readyz   readiness: "I can take traffic now"  -> 503 until warm-up is over, then 200
   GET /info     what the container looks like from inside (hostname, user id, Python version)
+  GET /metrics  Prometheus metrics: request count and duration per route (RED)
 """
 
 import os
@@ -16,13 +17,22 @@ import socket
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 APP_VERSION = os.getenv("APP_VERSION", "dev")
 # Simulated start-up work (loading a model, warming a cache...). Day 1 lesson: started != ready.
 WARMUP_SECONDS = float(os.getenv("WARMUP_SECONDS", "0"))
 
 state = {"started_at": 0.0}
+
+# RED metrics. Rate and Errors both come from the counter (errors = status 5xx), Duration from the
+# histogram. "route" is the route TEMPLATE (/items/{id}), never the raw URL: one time series per
+# route, not one per URL anyone types (that's how cardinality explodes).
+REQUESTS = Counter("http_requests_total", "HTTP requests handled", ["method", "route", "status"])
+LATENCY = Histogram(
+    "http_request_duration_seconds", "Time to handle a request", ["method", "route"]
+)
 
 
 @asynccontextmanager
@@ -33,6 +43,24 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="infra-ascent", version=APP_VERSION, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def record_metrics(request: Request, call_next):
+    # Runs around every request: start a timer, let the route handle it, then record.
+    start = time.perf_counter()
+    status = "500"  # if the handler raises, this is what the client ends up seeing
+    try:
+        response = await call_next(request)
+        status = str(response.status_code)
+        return response
+    finally:
+        # `finally` runs whether the handler returned or raised, so errors are counted too.
+        route = request.scope.get("route")
+        path = route.path if route else "unmatched"  # 404s share one label, not one per URL
+        if path != "/metrics":  # don't count Prometheus scraping us
+            REQUESTS.labels(request.method, path, status).inc()
+            LATENCY.labels(request.method, path).observe(time.perf_counter() - start)
 
 
 def is_ready() -> bool:
@@ -65,3 +93,9 @@ def info() -> dict:
         "python": platform.python_version(),
         "version": APP_VERSION,
     }
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    # generate_latest() renders every metric in Prometheus' text format.
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

@@ -4,7 +4,7 @@
 #
 # Needs:     kind, kubectl, helm
 # Before it: kind create cluster --config k8s/kind-config.yaml
-#            docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
+#            docker compose build app && kind load docker-image infra-ascent-app:0.2.0 --name ascent
 # Usage:     scripts/smoke_k8s.sh
 set -euo pipefail # stop on an error, on an unset variable, or if any part of a pipe fails
 cd "$(dirname "$0")/.." # the repo root, wherever you call this from

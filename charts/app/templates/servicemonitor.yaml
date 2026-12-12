@@ -1,0 +1,22 @@
+{{- /*
+Tells the Prometheus operator to scrape this release's Service on its "http" port at /metrics.
+Rendered only once the cluster knows the ServiceMonitor kind (its CRD comes with
+kube-prometheus-stack, a later sync wave), so a fresh bootstrap never fails on it:
+Argo CD re-renders after monitoring installs the CRDs and adds it then.
+*/ -}}
+{{- if and .Values.serviceMonitor.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+{{- end }}

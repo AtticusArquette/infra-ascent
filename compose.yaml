@@ -15,8 +15,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: "0.1.0"
-    image: infra-ascent-app:0.1.0
+        APP_VERSION: "0.2.0"
+    image: infra-ascent-app:0.2.0
     container_name: infra-ascent-app
     environment:
       WARMUP_SECONDS: "5"        # /readyz says 503 for 5 s after start: watch the health status flip

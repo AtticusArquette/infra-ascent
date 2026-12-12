@@ -6,7 +6,7 @@
 #
 # Before running:
 #   kind create cluster --config k8s/kind-config.yaml
-#   docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
+#   docker compose build app && kind load docker-image infra-ascent-app:0.2.0 --name ascent
 # Needs: the sealing key in ~/.secrets/infra-ascent (scripts/sealing_key.sh)
 #        and main on GitHub holding what you want deployed: Argo CD reads main, not your laptop.
 set -euo pipefail

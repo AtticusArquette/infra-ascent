@@ -28,3 +28,8 @@ resources:
     memory: 64Mi
   limits:
     memory: 256Mi
+
+# Prometheus scraping (Phase 5). Only rendered once the ServiceMonitor CRD exists (see the template).
+serviceMonitor:
+  enabled: true
+  interval: 30s
