@@ -14,6 +14,10 @@ prometheus:
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
 grafana:
+  admin:
+    existingSecret: grafana-admin # a SealedSecret from git: no random password on every render
+    userKey: admin-user
+    passwordKey: admin-password
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {memory: 768Mi} # 256Mi was OOMKilled (Day 18): Grafana 13's startup needs more

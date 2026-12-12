@@ -1,5 +1,6 @@
 # kube-prometheus-stack: Prometheus, Grafana, node-exporter, kube-state-metrics (ADR 0018).
-# Two sources: the chart from its Helm repo at an exact version, and our values from git.
+# Three sources: the chart from its Helm repo at an exact version, our values from git,
+# and Grafana's admin Secret (a SealedSecret) from git.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -20,6 +21,9 @@ spec:
     - repoURL: ssh://git@ssh.github.com:443/AtticusArquette/infra-ascent.git
       targetRevision: main
       ref: values
+    - repoURL: ssh://git@ssh.github.com:443/AtticusArquette/infra-ascent.git
+      targetRevision: main
+      path: gitops/monitoring/secrets # grafana-admin: fixed admin password, so renders are identical
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
