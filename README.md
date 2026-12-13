@@ -22,8 +22,8 @@ It runs entirely on a laptop for free (kind in WSL, moto for AWS). Real AWS (EKS
 ```mermaid
 flowchart LR
   PR[Pull request] --> CI[GitHub Actions<br/>lint, test, build,<br/>smoke test on kind,<br/>scan, gitleaks]
-  CI -->|merge| main[(main)]
-  CI --> GHCR[(GHCR image)]
+  CI -->|checks pass,<br/>squash merge| main[(main)]
+  main -->|CI on main| GHCR[(GHCR image)]
   main --> Argo[Argo CD<br/>app of apps]
   Argo --> dev[dev<br/>tracks main]
   main -->|scripts/promote.py<br/>pins a commit SHA| pin[(staging pin)]
