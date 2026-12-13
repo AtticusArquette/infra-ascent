@@ -2,134 +2,81 @@
 
 ![ci](https://github.com/AtticusArquette/infra-ascent/actions/workflows/ci.yml/badge.svg)
 
-A hands-on DevOps learning path, from foundations to GPU workloads on Kubernetes.
-Built locally for free; real AWS is the final transition (ADR 0004).
+A DevOps platform built from scratch in the open: Terraform, Kubernetes, Helm, GitOps with Argo CD, secrets management, CI/CD with environment promotion, and observability. Every decision is written down as an ADR, and every outage I caused is written up.
 
-| Phase | Focus | Where it runs |
-|---|---|---|
-| 1. Foundations | Local AWS emulator, Docker refresher, GitHub Actions, Python scripting | WSL + moto |
-| 2. Infrastructure as Code | Terraform: state, modules, VPC/S3/IAM against moto | WSL + moto |
-| 3. Kubernetes | k3s (or kind) | ThinkCentre |
-| 4. CI/CD and GitOps | Build, push to a registry, Argo CD deploys | GitHub Actions + k3s |
-| 5. Observability | Prometheus, Grafana, alerting | k3s |
-| 6. GPU | Hourly neocloud GPUs, Nvidia GPU Operator, inference, cost guardrails | Neocloud |
-| 7. Transition to AWS | Same Terraform and pipelines on a real account: EKS, ECR, IAM, budgets | AWS (eu-west-2) |
+It runs entirely on a laptop for free (kind in WSL, moto for AWS). Real AWS (EKS) is the final phase, and only starts once cost guardrails are in place ([ADR 0004](docs/decisions/0004-local-first.md)).
 
-## Layout
+## What it demonstrates
 
+- **Infrastructure as Code:** Terraform with remote S3 state and native locking, reusable modules, `moved` blocks for refactors, and `fmt`/`validate`/`plan` on every PR.
+- **Kubernetes:** a multi-node kind cluster, Helm chart with probes and per-environment values, Traefik ingress, rolling updates and rollback.
+- **GitOps:** Argo CD app of apps with sync waves. Git is the only way anything changes in the cluster.
+- **Promotion between environments:** `dev` follows `main`; `staging` is pinned to a full commit SHA by `scripts/promote.py`, so a rollback is a `git revert`.
+- **Secrets:** Sealed Secrets, so encrypted secrets live in git and plaintext never does, enforced by CI and pre-commit.
+- **CI/CD:** GitHub Actions for lint and tests, image build, smoke test on a throwaway kind cluster, image scan, gitleaks over the full history, and push to GHCR. Dependabot keeps it all current.
+- **Observability:** Prometheus and Grafana, with the app exposing `/metrics` through a ServiceMonitor.
+- **Rebuildable:** one command takes a machine with no cluster to everything Synced and Healthy in about 7 minutes.
+
+## How a change reaches staging
+
+```mermaid
+flowchart LR
+  PR[Pull request] --> CI[GitHub Actions<br/>lint, test, build,<br/>smoke test on kind,<br/>scan, gitleaks]
+  CI -->|checks pass,<br/>squash merge| main[(main)]
+  main -->|CI on main| GHCR[(GHCR image)]
+  main --> Argo[Argo CD<br/>app of apps]
+  Argo --> dev[dev<br/>tracks main]
+  main -->|scripts/promote.py<br/>pins a commit SHA| pin[(staging pin)]
+  pin --> Argo
+  Argo --> staging[staging<br/>pinned SHA]
 ```
-compose.yaml      Local stack: moto (AWS emulator, :5000) + the app (:8000)
-app/              Demo FastAPI app every phase deploys (Dockerfile at repo root)
-.github/          CI workflow (test, build, smoke test, scan, push to GHCR) and Dependabot
-tests/            pytest tests for app/
-docs/decisions/   Architecture Decision Records (ADRs), numbered, never edited after "Accepted"
-scripts/          Python and shell helpers (boto3)
-policies/         IAM policy documents (JSON), incl. the deny-spend guardrail for phase 7
-terraform/bootstrap/  the S3 bucket that holds Terraform state (local state, run once)
-terraform/local/      Terraform against moto (network.tf, storage.tf, iam.tf, ...)
-terraform/modules/    reusable modules (network: VPC, subnets per AZ, routing, app security group)
-k8s/                  kind cluster config, namespace and Traefik
-diagrams/         Editable diagram sources (exported PDFs live outside the repo)
-```
 
-## Where everything else lives
+## Quick start
 
-- **Lab notes:** Notion, `infra-ascent` → Day 1, Day 2, ...
-- **Learning modules:** Claude Docs, `infra-ascent Module 01 ...`
-- **Diagrams:** PDF snapshots, `infra-ascent-architecture-vX.Y.pdf`
-
-## Golden rules
-
-1. Local first: nothing in phases 1-5 needs a cloud account or a card.
-2. No credentials in git. The `local` profile uses dummy keys; real AWS (phase 7) uses `aws login`, never access keys.
-3. Phase 7 starts only with the guardrails in place: budget alerts, budget action with `policies/deny-spend.json`, anomaly detection.
-
-## Quick start (WSL)
+Needs Docker, kind, kubectl and Helm in Linux or WSL2.
 
 ```bash
-docker compose up -d                       # start the emulator
-
-# one-off: a 'local' AWS profile pointing at it
-aws configure set region eu-west-2 --profile local
-aws configure set endpoint_url http://localhost:5000 --profile local
-aws configure set aws_access_key_id test --profile local
-aws configure set aws_secret_access_key test --profile local
-
-export AWS_PROFILE=local
-aws sts get-caller-identity
-aws s3 mb s3://hello-infra-ascent && aws s3 ls
-
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/whoami.py; echo "exit=$?"
+./scripts/bootstrap_dev.sh                  # creates the kind cluster, installs Argo CD, loads images
+kubectl -n argocd get applications -w       # watch the sync waves bring everything up
+kind delete cluster --name ascent           # tear it all down
 ```
 
-## The app (Day 2)
+The sealed secrets in `gitops/` are encrypted to my cluster's key. On your own cluster, re-seal them with your own key ([ADR 0015](docs/decisions/0015-sealed-secrets.md)).
 
-```bash
-pip install -r requirements-dev.txt
-ruff check . && ruff format --check .               # lint (same as CI)
-python -m pytest -q                                  # tests (same as CI)
-docker compose up -d --build app                     # build + run the image
-curl -s localhost:8000/ && curl -s localhost:8000/info
-```
+The day-by-day build, including the Terraform and moto phases, is in [docs/runbook.md](docs/runbook.md).
 
-## Ops scripts (Day 4)
+## Decisions (ADRs)
 
-```bash
-python scripts/still_running.py --profile local                    # anything left running, every Region
-python scripts/still_running.py --profile local --fail-on-findings # exit 2 if so (cron / CI)
-python scripts/cost_check.py --profile local --budget 25           # month-to-date spend; exit 2 if over
-```
+| # | Decision |
+|---|---|
+| [0001](docs/decisions/0001-chose-aws.md) | AWS as the target cloud |
+| [0002](docs/decisions/0002-account-baseline.md) | Account baseline |
+| [0003](docs/decisions/0003-wsl-workstation.md) | WSL workstation ([lab-setup](https://github.com/AtticusArquette/lab-setup)) |
+| [0004](docs/decisions/0004-local-first.md) | Local first: moto and kind, AWS last |
+| [0005](docs/decisions/0005-github-actions-ci.md) | GitHub Actions for CI |
+| [0006](docs/decisions/0006-terraform.md) | Terraform |
+| [0007](docs/decisions/0007-remote-state.md) | Remote state in S3 with locking |
+| [0008](docs/decisions/0008-modules.md) | Terraform modules |
+| [0009](docs/decisions/0009-terraform-ci.md) | Terraform in CI |
+| [0010](docs/decisions/0010-kind-local-kubernetes.md) | kind for local Kubernetes |
+| [0011](docs/decisions/0011-config-secrets-ingress.md) | Config, secrets and ingress |
+| [0012](docs/decisions/0012-smoke-test-on-kind.md) | Smoke test on kind in CI |
+| [0013](docs/decisions/0013-helm-chart.md) | Helm chart |
+| [0014](docs/decisions/0014-argocd-gitops.md) | Argo CD for GitOps |
+| [0015](docs/decisions/0015-sealed-secrets.md) | Sealed Secrets |
+| [0016](docs/decisions/0016-app-of-apps.md) | App of apps |
+| [0017](docs/decisions/0017-staging-promotion.md) | Staging promotion by pinned commit |
+| [0018](docs/decisions/0018-monitoring.md) | Monitoring |
 
-## Terraform (Day 5, against moto)
+## Things that broke
 
-```bash
-docker compose up -d moto
-cd terraform/local
-terraform init        # downloads the AWS provider, writes .terraform.lock.hcl (commit it)
-terraform fmt -check && terraform validate
-terraform plan        # what would change
-terraform apply       # make it so (type yes)
-terraform output
-terraform destroy     # remove it all; then: python ../../scripts/still_running.py --profile local
-```
+- **Argo CD went `Unknown` on library Wi-Fi.** `ComparisonError: DeadlineExceeded`: the network blocked outbound port 22. A `timeout`-wrapped `ssh -T` test told blocked (exit 124) apart from auth failures (255). Fix: pull over `ssh.github.com:443`.
+- **Sync waves moved on too early.** A child Application reported Healthy while still OutOfSync mid-creation, so the root started the next wave before the previous one had landed. Fix: a custom health check that needs Synced *and* Healthy.
+- **A fix vanished in a revert.** Reverting a PR also took out an unrelated fix that had been merged with it. Lesson: one change per PR, and check git rather than memory before saying something is fixed.
+- **AWS refused a fresh Free plan account.** Rather than wait, the project went local-first on moto and kind ([ADR 0004](docs/decisions/0004-local-first.md)), which also made every lab free and repeatable.
 
-## Remote state (Day 6)
+## Roadmap
 
-State lives in S3 (on moto) with native locking, not in a local file (ADR 0007).
-
-```bash
-docker compose up -d moto
-cd terraform/bootstrap && terraform init && terraform apply    # once per fresh moto: the state bucket
-cd ../local && terraform init -backend-config=local.s3.tfbackend
-terraform plan
-```
-
-moto is in-memory: after `docker compose down`, run the bootstrap apply again before using `terraform/local`.
-
-## Modules (Day 7)
-
-`terraform/modules/network` builds the VPC; `terraform/local/network.tf` calls it (ADR 0008).
-After adding or changing a module's `source`, run `terraform init` again.
-`moves.tf` maps the old resource addresses to the module's, so the refactor replaced nothing.
-
-## Terraform in CI (Day 8)
-
-`.github/workflows/terraform.yml` runs on pull requests and pushes that touch `terraform/` (ADR 0009):
-`fmt -check` and `validate`, then a `plan` against a moto server started inside the job.
-On a pull request the plan is posted as a comment. moto starts empty, so the plan always shows
-every resource as new; real diffs come with real AWS state in Phase 7.
-
-## Kubernetes (Day 9, kind)
-
-```bash
-kind create cluster --config k8s/kind-config.yaml       # 3 nodes in Docker, about a minute
-docker compose build app && kind load docker-image infra-ascent-app:0.1.0 --name ascent
-kubectl apply -f k8s/namespace.yaml
-kubectl -n infra-ascent create secret generic app-secrets --from-literal=api-token=test   # first time only
-kubectl apply -f k8s/traefik/traefik.yaml
-helm upgrade --install dev charts/app -n infra-ascent -f charts/app/values-dev.yaml --wait
-curl http://dev.app.localhost:8088/info                 # or test the lot: scripts/smoke_k8s.sh
-kind delete cluster --name ascent                       # remove it all
-```
+1. Foundations ✅ 2. Infrastructure as Code ✅ 3. Kubernetes ✅ 4. CI/CD and GitOps ✅ 5. Observability (in progress)
+6. GPU workloads: NVIDIA GPU Operator, inference, cost guardrails on hourly GPUs
+7. AWS: the same Terraform and pipelines on EKS, behind budget actions, a deny-spend policy and anomaly detection
