@@ -14,6 +14,11 @@ on:
   push:
     branches: [main]
     paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  # Weekly even when terraform/ hasn't changed: catches provider or module releases that break
+  # validate/plan, and keeps the README badge current (path filters alone left it at "no status").
+  # Safe to run unattended: the only apply is against the throwaway moto mock this job starts.
+  schedule:
+    - cron: "53 6 * * 4" # Thursdays 06:53 UTC
   workflow_dispatch:
 
 permissions:
