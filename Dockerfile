@@ -29,7 +29,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH"
 
 # Security patches released since the base image was built (Day 2 scan: OpenSSL, zstd).
-RUN apt-get update \
+# OS_PATCH_DATE changes daily in CI. Without it, this layer comes from the build cache for as long as
+# the base image digest doesn't change, and the upgrade never actually runs (CVE-2026-150246, Dec 2026).
+ARG OS_PATCH_DATE=local
+RUN echo "OS security patches as of ${OS_PATCH_DATE}" \
+ && apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 

@@ -73,6 +73,7 @@ The day-by-day build, including the Terraform and moto phases, is in [docs/runbo
 - **Argo CD went `Unknown` on library Wi-Fi.** `ComparisonError: DeadlineExceeded`: the network blocked outbound port 22. A `timeout`-wrapped `ssh -T` test told blocked (exit 124) apart from auth failures (255). Fix: pull over `ssh.github.com:443`.
 - **Sync waves moved on too early.** A child Application reported Healthy while still OutOfSync mid-creation, so the root started the next wave before the previous one had landed. Fix: a custom health check that needs Synced *and* Healthy.
 - **A fix vanished in a revert.** Reverting a PR also took out an unrelated fix that had been merged with it. Lesson: one change per PR, and check git rather than memory before saying something is fixed.
+- **The build cache hid a security patch.** Trivy failed CI on a HIGH `shadow-utils` CVE that Debian had already fixed, even though the Dockerfile runs `apt-get upgrade`. That layer was coming from the GitHub Actions build cache (`CACHED`), because the base image digest hadn't changed, so the upgrade never ran, and the weekly rebuild meant to catch exactly this was doing nothing. Fix: a daily `OS_PATCH_DATE` build arg that busts just that layer. Lesson: a cached `RUN apt-get upgrade` is a no-op.
 - **AWS refused a fresh Free plan account.** Rather than wait, the project went local-first on moto and kind ([ADR 0004](docs/decisions/0004-local-first.md)), which also made every lab free and repeatable.
 
 ## Roadmap
