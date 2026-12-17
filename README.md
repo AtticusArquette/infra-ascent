@@ -1,6 +1,20 @@
 # infra-ascent
 
-![ci](https://github.com/AtticusArquette/infra-ascent/actions/workflows/ci.yml/badge.svg)
+[![ci](https://github.com/AtticusArquette/infra-ascent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AtticusArquette/infra-ascent/actions/workflows/ci.yml)
+[![terraform](https://github.com/AtticusArquette/infra-ascent/actions/workflows/terraform.yml/badge.svg?branch=main)](https://github.com/AtticusArquette/infra-ascent/actions/workflows/terraform.yml)
+[![k8s](https://github.com/AtticusArquette/infra-ascent/actions/workflows/k8s.yml/badge.svg?branch=main)](https://github.com/AtticusArquette/infra-ascent/actions/workflows/k8s.yml)
+[![gitops](https://github.com/AtticusArquette/infra-ascent/actions/workflows/gitops.yml/badge.svg?branch=main)](https://github.com/AtticusArquette/infra-ascent/actions/workflows/gitops.yml)
+[![secrets](https://github.com/AtticusArquette/infra-ascent/actions/workflows/secrets.yml/badge.svg?branch=main)](https://github.com/AtticusArquette/infra-ascent/actions/workflows/secrets.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/AtticusArquette/infra-ascent/badge)](https://scorecard.dev/viewer/?uri=github.com/AtticusArquette/infra-ascent)
+[![licence](https://img.shields.io/github/license/AtticusArquette/infra-ascent)](LICENSE)
+
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![Helm](https://img.shields.io/badge/Helm-0F1689?logo=helm&logoColor=white)
+![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?logo=argo&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
 A DevOps platform built from scratch in the open: Terraform, Kubernetes, Helm, GitOps with Argo CD, secrets management, CI/CD with environment promotion, and observability. Every decision is written down as an ADR, and every outage I caused is written up.
 
@@ -67,6 +81,7 @@ The day-by-day build, including the Terraform and moto phases, is in [docs/runbo
 | [0016](docs/decisions/0016-app-of-apps.md) | App of apps |
 | [0017](docs/decisions/0017-staging-promotion.md) | Staging promotion by pinned commit |
 | [0018](docs/decisions/0018-monitoring.md) | Monitoring |
+| [0019](docs/decisions/0019-openssf-scorecard.md) | Supply-chain security score (OpenSSF Scorecard) |
 
 ## Things that broke
 
